@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nightshift Drift · Grand Prix</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+        "aura-kit": "./kit.js"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-screen="title" data-touch="false">
+    <div id="stage" aria-hidden="true"></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div id="impact" aria-hidden="true"></div>
+
+    <div class="top-tools" id="top-tools">
+      <button type="button" id="pause-btn" class="tool-btn" hidden aria-label="暂停比赛">⏸ 暂停</button>
+      <div class="tuning-wrap" id="tuning-wrap">
+        <button type="button" id="tuning-btn" class="tool-btn" aria-expanded="false" aria-controls="tuning-pop">⚙ 调校</button>
+        <div id="tuning-pop" class="tuning-pop" hidden role="dialog" aria-label="游戏调校">
+          <div class="tuning-row">
+            <label for="opt-steering"><span>转向灵敏度</span><strong id="opt-steering-val">1.00</strong></label>
+            <input id="opt-steering" type="range" min="0.75" max="1.25" step="0.05" value="1">
+          </div>
+          <label class="tuning-toggle">
+            <span>引擎与音效</span>
+            <input id="opt-audio" type="checkbox" checked>
+            <i class="switch" aria-hidden="true"></i>
+          </label>
+          <div class="tuning-row">
+            <span class="tuning-label">屏幕触控键</span>
+            <div class="seg" id="opt-touch" role="group" aria-label="屏幕触控键模式">
+              <button type="button" data-touch-mode="auto" class="active">自动</button>
+              <button type="button" data-touch-mode="on">开启</button>
+              <button type="button" data-touch-mode="off">隐藏</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <header id="hud" hidden>
+      <div class="hud-top">
+        <div class="rank-box"><strong id="rank">6</strong><span class="rank-of">/6</span><small>名次</small></div>
+        <div class="hud-mid">
+          <div class="hud-line"><span id="hud-station">第1站</span><b id="hud-goal">晋级前4</b></div>
+          <div class="progress" id="progress"><i id="progress-fill"></i></div>
+          <div class="hud-line hud-sub"><span id="hud-variant">晴朗常规赛</span><span id="hud-time">0.0s</span></div>
+        </div>
+        <div class="coin-box" id="coin-box"><i class="coin-dot" aria-hidden="true"></i><strong id="coins">0</strong></div>
+      </div>
+    </header>
+
+    <div id="turn" hidden>
+      <span id="turn-arrow" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M9 22V12a4 4 0 0 1 4-4h8M16 3l5 5-5 5"/></svg></span>
+      <div class="turn-text"><b id="turn-name"></b><small id="turn-distance"></small></div>
+    </div>
+    <div id="notice" hidden></div>
+    <div id="banner" hidden></div>
+    <div id="countdown" hidden aria-live="polite"></div>
+
+    <div class="telemetry" id="telemetry" hidden>
+      <div class="speed"><strong id="speed">000</strong><small>KM/H</small></div>
+      <div class="drift-status" id="drift-status">
+        <span id="drift-label">漂移充能</span>
+        <div class="drift-track"><b id="drift-fill"></b><i class="drift-threshold" aria-hidden="true"></i></div>
+      </div>
+    </div>
+
+    <div id="drive" class="drive" hidden>
+      <div class="steer">
+        <button type="button" data-action="left" draggable="false" aria-label="向左"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+        <button type="button" data-action="right" draggable="false" aria-label="向右"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="right-cluster">
+        <button type="button" id="item-btn" class="item-btn" data-action="item" draggable="false" aria-label="使用道具">
+          <svg class="shield-ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/></svg>
+          <span id="item-icon">?</span><small id="item-next"></small><em id="item-key">E</em>
+        </button>
+        <button type="button" data-action="drift" class="handbrake" draggable="false" aria-label="按住漂移"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M14 3L7 17M22 3l-7 14M30 3l-7 14"/></svg><span>漂移</span></button>
+      </div>
+    </div>
+    <div id="key-hint" class="key-hint" hidden><kbd>←</kbd><kbd>→</kbd> 转向 <span></span><kbd>空格</kbd> 弯道漂移 <span></span><kbd>E</kbd> 道具 <span></span><kbd>Esc</kbd> 暂停</div>
+
+    <section class="screen title-screen" id="title" aria-labelledby="title-heading">
+      <div class="brand">
+        <div class="kicker"><i></i> GRAND PRIX <span>/</span> ROGUELIKE</div>
+        <h1 id="title-heading">NIGHTSHIFT<span>DRIFT<span class="title-mark">GP</span></span></h1>
+        <div class="brand-sub">4 站大奖赛 · 漂移 · 道具 · 改装</div>
+      </div>
+      <div class="launch">
+        <div class="course"><span>❤️×2 · 4 站 · 5 名对手</span><span id="title-record"></span></div>
+        <div class="livery-bar" id="livery-bar" role="group" aria-label="选择赛车涂装"></div>
+        <div class="launch-actions">
+          <button id="start" class="primary" type="button"><span id="start-label">开始大奖赛</span><span class="button-arrow" aria-hidden="true">➜</span></button>
+          <button id="open-practice" class="ghost" type="button">🏁 赛道练习</button>
+        </div>
+        <p class="hint">自动油门 · 进弯按住漂移蓄力 · 吃道具箱用道具 · 维修站买改装</p>
+      </div>
+    </section>
+
+    <section class="screen sheet-screen" id="route" hidden><div class="sheet" id="route-sheet"></div></section>
+    <section class="screen sheet-screen" id="practice" hidden><div class="sheet" id="practice-sheet"></div></section>
+    <section class="screen sheet-screen" id="report" hidden><div class="sheet" id="report-sheet"></div></section>
+    <section class="screen sheet-screen" id="shop" hidden><div class="sheet" id="shop-sheet"></div></section>
+    <section class="screen sheet-screen" id="final" hidden><div class="sheet" id="final-sheet"></div></section>
+
+    <section class="screen pause-screen" id="pause" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="sheet pause-sheet">
+        <div class="kicker"><i></i> PAUSED · 比赛已暂停</div>
+        <h2 id="pause-title">休息一下</h2>
+        <p id="pause-sub">赛道计时与对手已冻结，随时继续冲刺。</p>
+        <div class="pause-actions">
+          <button type="button" class="primary" data-act="resume"><span>继续比赛</span><span class="button-arrow" aria-hidden="true">➜</span></button>
+          <button type="button" class="ghost" id="pause-retry-practice" data-act="practice-restart" hidden>🔄 重跑本场练习</button>
+          <button type="button" class="ghost danger" data-act="quit-title">🏠 返回主菜单</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
